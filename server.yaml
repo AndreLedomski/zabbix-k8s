@@ -1,0 +1,54 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: zabbix-server-config
+  namespace: zabbix
+data:
+  zabbix_server.conf: |
+    DBHost=postgresql
+    DBName=zabbix
+    DBUser=zabbix
+    DBPassword=password123
+    DBPort=5432
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: zabbix-server
+  namespace: zabbix
+  labels:
+    app: zabbix-server
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: zabbix-server
+  template:
+    metadata:
+      labels:
+        app: zabbix-server
+    spec:
+      containers:
+      - name: zabbix-server
+        image: zabbix/zabbix-server-pgsql:latest
+        env:
+        - name: DB_SERVER_HOST
+          value: "postgresql"
+        - name: POSTGRES_USER
+          value: "zabbix"
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: zabbix-db-secret
+              key: postgres_password
+        ports:
+        - containerPort: 10051
+        volumeMounts:
+        - name: config
+          mountPath: /etc/zabbix/zabbix_server.conf
+          subPath: zabbix_server.conf
+      volumes:
+      - name: config
+        configMap:
+          name: zabbix-server-config
+
